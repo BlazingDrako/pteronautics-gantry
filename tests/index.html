@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Gantry engine checks</title><style>body{background:#080b10;color:#e8edf4;font:12px/1.5 ui-monospace,monospace;padding:20px}</style><pre id="o"></pre>
+<script type="module">
+// Flies the 14 examples in this browser and compares them with desktop Java. ?starts=10 instead restarts the engine that many times.
+import { start, ask } from '../js/engine.js';
+const say = s => { document.getElementById('o').textContent += s + '\n'; console.log('CHECK ' + s); };
+const q = new URLSearchParams(location.search), starts = +(q.get('starts') || 0), n = +(q.get('n') || 0), want = await (await fetch('expected.json')).json(), t0 = performance.now(), sec = () => ((performance.now() - t0) / 1000).toFixed(1) + ' s';
+const near = (a, b, p, bad) => { if (b && typeof b === 'object') { for (const k in b) near(a?.[k], b[k], p + '.' + k, bad); } else if (a == null || b == null ? a !== b : Math.abs(a - b) > 1e-4 * Math.max(1e-3, Math.abs(b))) bad.push(`${p} ${a} not ${b}`); };
+const one = async i => { const t = performance.now(), { ok, data } = await ask('do', 'op=open&i=' + i), bad = []; if (!ok) bad.push(data.error); else near({ ...data, parts: data.comps.length }, want[i], '', bad); return [bad, performance.now() - t | 0]; };
+let fail = 0;
+try { await start(() => {}); say('engine ready ' + sec()); if (starts) { const [b, ms] = await one(9); fail = b.length; say(`start ${n + 1}: ${b.length ? 'FAIL ' + b.join('; ') : 'ok'} ${ms} ms`); } else for (let i = 0; i < want.length; i++) { const [b, ms] = await one(i); fail += b.length; say(`example ${i}: ${b.length ? 'FAIL ' + b.join('; ') : 'ok'} ${ms} ms`); } } catch (e) { fail++; say('FAIL ' + String(e.message).split('\n').slice(0, 3).join(' ')); }
+const total = +(q.get('fail') || 0) + (fail ? 1 : 0);
+if (starts && n + 1 < starts) location.search = `?starts=${starts}&n=${n + 1}&fail=${total}`; else say(`DONE ${total ? total + ' failed' : 'all passed'} ${sec()}`);
+</script></html>
